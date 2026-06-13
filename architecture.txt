@@ -1,0 +1,24 @@
+input.geojson
+      +
+boundaries.tif
+      |
+      v
+Global Drift Estimation
+      |
+      v
+Global Shift Correction
+      |
+      v
+Local Boundary Search
+      |
+      v
+Boundary Alignment Scoring
+      |
+      v
+Confidence Estimation
+      |
+      v
+Correct / Flag
+      |
+      v
+predictions.geojson
