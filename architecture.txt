@@ -22,3 +22,30 @@ Correct / Flag
       |
       v
 predictions.geojson
+
+
+
+BhuMe Boundary Correction Pipeline
+
+1. Load cadastral plots, imagery, boundaries, and example truths.
+
+2. Estimate village-wide drift using the median displacement
+   between official plots and example truth plots.
+
+3. Apply global translation to all plots.
+
+4. For each plot:
+   - Generate candidate translations
+   - Score each candidate against boundaries.tif
+   - Select the highest-scoring candidate
+
+5. Compute confidence using:
+   - Boundary alignment score
+   - Area consistency checks
+
+6. Correct high-confidence plots.
+
+7. Flag low-confidence plots.
+
+Output:
+predictions_v3.geojson
