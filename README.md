@@ -1,260 +1,172 @@
-\# BhuMe Land Boundary Correction Assignment
+BhuMe Land Boundary Correction Assignment
 
+Overview
 
+Historical cadastral maps in Maharashtra were created using chain and plane-table surveys and later digitized and georeferenced onto modern satellite imagery. This process introduced spatial drift between official parcel boundaries and the actual field boundaries visible in imagery.
 
-\## Problem Statement
+The objective of this assignment is to identify parcels that can be confidently corrected, estimate improved boundary locations, and flag uncertain cases rather than forcing potentially incorrect corrections.
 
-
-
-Historical cadastral maps in Maharashtra were originally drawn using chain and plane-table surveys. These maps were later scanned and georeferenced onto satellite imagery, resulting in spatial drift between official parcel boundaries and the actual field boundaries visible in modern imagery.
-
-
-
-The objective is to determine whether a plot can be corrected by repositioning its boundary and to estimate the corrected geometry while identifying uncertain cases.
-
-
-
-\---
-
-
-
-\## Dataset
-
-
+Dataset
 
 Each village bundle contains:
 
+• input.geojson – Official cadastral parcel boundaries
 
+• imagery.tif – Satellite imagery
 
-\* `input.geojson` — official cadastral plot boundaries
+• boundaries.tif – Automatically detected field-boundary hints
 
-\* `imagery.tif` — satellite imagery
+• example_truths.geojson – Small set of verified corrections used for evaluation
 
-\* `boundaries.tif` — automatically detected field boundary hints
+Key Observation
 
-\* `example\_truths.geojson` — a small set of ground-truth corrections
-
-
-
-\---
-
-
-
-\## Observations
-
-
-
-Using the provided example truth plots, I measured the displacement between official and corrected boundaries.
-
-
+I analyzed the provided example truth plots and measured the displacement between the official cadastral geometry and the corrected geometry.
 
 Estimated village-wide drift:
 
+• Median X shift: -4.40 m
 
+• Median Y shift: 11.35 m
 
-\* Median X shift: \*\*-4.40 m\*\*
+This indicated that a significant portion of the error could be modeled as a coherent village-level translation.
 
-\* Median Y shift: \*\*11.35 m\*\*
+Approach
 
+Stage 1: Global Drift Correction
 
+A village-wide median translation is estimated from the example truth plots and applied to all parcels. This establishes a stronger baseline than the original cadastral geometry.
 
-This suggested that a significant portion of the error could be modeled as a coherent village-level translation.
+Stage 2: Boundary-Guided Local Search
 
+After global correction, each parcel undergoes local optimization.
 
+For every parcel:
 
-\---
-
-
-
-\## Method
-
-
-
-\### Stage 1: Global Drift Correction
-
-
-
-Using the example truth plots, I estimated a village-wide median translation and applied it to all parcels.
-
-
-
-\### Stage 2: Boundary-Guided Local Search
-
-
-
-After global correction, each parcel is locally optimized.
-
-
-
-For every plot:
-
-
-
-1\. Generate candidate positions around the globally shifted geometry.
-
-2\. Evaluate each candidate against `boundaries.tif`.
-
-3\. Compute a boundary alignment score.
-
-4\. Select the candidate with the highest alignment score.
-
-
+1. Generate candidate locations around the globally shifted geometry.
+2. Evaluate each candidate against the detected field boundaries.
+3. Compute a boundary-alignment score.
+4. Select the highest-scoring candidate.
 
 Search offsets:
 
+[-6, -3, 0, 3, 6] meters
 
+This produces 25 candidate positions per parcel.
 
-```text
-
-\[-6, -3, 0, 3, 6] meters
-
-```
-
-
-
-producing 25 candidate locations per parcel.
-
-
-
-\### Stage 3: Confidence Estimation
-
-
+Stage 3: Confidence Estimation
 
 Confidence combines:
 
+• Boundary-alignment quality
 
-
-\* Boundary alignment quality
-
-\* Area consistency between cadastral area and recorded area
-
-
+• Area consistency between cadastral area and recorded area
 
 Low-confidence parcels are flagged instead of corrected.
 
+Boundary Alignment Score
 
-
-\---
-
-
-
-\## Boundary Alignment Score
-
-
-
-The boundary raster is converted into a scoring signal.
-
-
+The boundary raster is converted into a quantitative signal.
 
 For each candidate geometry:
 
-
-
-1\. Rasterize the parcel boundary.
-
-2\. Compare rasterized edges against detected field boundaries.
-
-3\. Compute:
-
-
+1. Rasterize the parcel boundary.
+2. Compare rasterized edges against detected field boundaries.
+3. Compute:
 
 Alignment Score = Boundary Hits / Boundary Pixels
 
+Higher scores indicate stronger agreement with visible field boundaries.
 
+Results
 
-This provides a quantitative measure of how well a parcel aligns with visible field boundaries.
-
-
-
-\---
-
-
-
-\## Results
-
-
-
-\### Example Truth Evaluation
-
-
+Evaluation on Provided Example Truth Plots
 
 | Method                 | Median IoU |
-
 | ---------------------- | ---------- |
-
 | Official Geometry      | 0.612      |
-
 | Global Shift Baseline  | 0.720      |
-
 | Boundary-Guided Search | 0.942      |
 
+Additional Metrics
 
+• Median Centroid Error: 5.57 m
 
-Additional metrics:
+• Accurate Parcels (IoU ≥ 0.5): 100%
 
+• Coverage: 6/6 truth plots corrected
 
+Final Village Output
 
-\* Centroid Error: 5.57 m
+| Status        | Count |
+| ------------- | ----- |
+| Corrected     | 1270  |
+| Flagged       | 1187  |
+| Total Parcels | 2457  |
 
-\* Accurate Parcels (IoU ≥ 0.5): 100%
+Flagging is used when confidence is insufficient or boundary evidence is weak.
 
+Repository Structure
 
+alignment.py       - Boundary alignment scoring
 
-\---
+solver.py          - Final solution
 
+solver_v1.py       - Global shift baseline
 
+solver_v2.py       - Confidence-aware version
 
-\## Final Output
+solver_v3.py       - Boundary-guided optimization
 
+score_v1.py
 
+score_v2.py
 
-The final solver:
+score_v3.py
 
+data/
 
+bhume/
 
-\* Corrected: 1270 plots
+How to Run
 
-\* Flagged: 1187 plots
+Install dependencies:
 
+uv sync
 
+Run the final solver:
 
-Flagging is used when boundary evidence is weak or confidence is insufficient.
+uv run python solver.py
 
+Evaluate on the provided truth plots:
 
+uv run python score_v3.py
 
-\---
+Predictions are written to:
 
+predictions_v3.geojson
 
+Limitations
 
-\## Limitations
+• Models translation only and does not handle rotation or deformation.
 
+• Performance depends on the quality of boundary detections.
 
+• Confidence calibration is limited by the small number of provided truth plots.
 
-\* Only translational corrections are modeled.
+• Results may vary across villages with different error characteristics.
 
-\* Parcel shape deformation is not addressed.
+Future Work
 
-\* Performance depends on the quality of detected boundary hints.
+• Rotation-aware optimization
 
-\* Confidence calibration could be improved with more ground-truth data.
+• Shape deformation correction
 
+• Multi-scale boundary matching
 
+• Learning-based confidence estimation
 
-\---
+• Cross-village generalization
 
+Summary
 
-
-\## Future Work
-
-
-
-\* Rotation and deformation-aware corrections
-
-\* Multi-scale boundary matching
-
-\* Learning-based confidence estimation
-
-\* Cross-village generalization
-
-
-
+The final solution combines village-wide drift estimation with local boundary-guided optimization. Using the provided example truth plots, the approach improves median IoU from 0.612 to 0.942 while explicitly flagging uncertain parcels rather than forcing corrections.
